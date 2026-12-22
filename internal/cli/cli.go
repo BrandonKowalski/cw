@@ -134,6 +134,26 @@ func isTTY(w io.Writer) bool {
 	return ok && term.IsTerminal(int(f.Fd()))
 }
 
+func termSize(w io.Writer) (int, int) {
+	f, ok := w.(*os.File)
+	if !ok {
+		return 0, 0
+	}
+	width, height, err := term.GetSize(int(f.Fd()))
+	if err != nil {
+		return 0, 0
+	}
+	return width, height
+}
+
+func panelWidth(w io.Writer) int {
+	if !isTTY(w) || os.Getenv("TERM") == "dumb" {
+		return 0
+	}
+	width, _ := termSize(w)
+	return ui.PanelWidth(width)
+}
+
 func fail(stderr io.Writer, err error) int {
 	fmt.Fprintf(stderr, "error: %v\n", err)
 	return 1
@@ -263,7 +283,16 @@ func runPlan(name string, args []string, stdin io.Reader, stdout, stderr io.Writ
 	})
 	quiet := syncing && !o.dryRun && p.OnlyTouched()
 	if !quiet {
-		ui.RenderPlanFor(stdout, ui.PlanInfo{Mount: d.Mount, Library: lib, Threshold: cfg.TrackWarnThreshold, DirTotals: dirTotals(entries)}, p, o.verbose)
+		capacity, err := d.Capacity()
+		if err != nil {
+			return fail(stderr, err)
+		}
+		info := ui.PlanInfo{Mount: d.Mount, Library: lib, Threshold: cfg.TrackWarnThreshold, Capacity: capacity, DirTotals: dirTotals(entries)}
+		if width := panelWidth(stdout); width > 0 {
+			ui.RenderPlanPanels(stdout, info, p, o.verbose, width)
+		} else {
+			ui.RenderPlanFor(stdout, info, p, o.verbose)
+		}
 	}
 	if !syncing || o.dryRun {
 		return 0
@@ -315,7 +344,11 @@ func applyPlan(d *device.Device, st *state.State, p *plan.Plan, lib string, jobs
 	defer os.RemoveAll(tmp)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	rep, err := apply.Apply(ctx, d, st, p, lib, apply.Options{Jobs: jobs, TempDir: tmp}, ui.NewProgress(stdout, isTTY(stdout)))
+	opts := apply.Options{Jobs: jobs, TempDir: tmp}
+	if panelWidth(stdout) > 0 {
+		return applyPanels(ctx, d, st, p, lib, opts, stdout, stderr)
+	}
+	rep, err := apply.Apply(ctx, d, st, p, lib, opts, ui.NewProgress(stdout, isTTY(stdout)))
 	if quiet {
 		if err != nil {
 			return fail(stderr, err)
@@ -336,6 +369,61 @@ func applyPlan(d *device.Device, st *state.State, p *plan.Plan, lib string, jobs
 		return 1
 	}
 	return 0
+}
+
+func applyPanels(ctx context.Context, d *device.Device, st *state.State, p *plan.Plan, lib string, opts apply.Options, stdout, stderr io.Writer) int {
+	live := ui.NewLive(stdout, func() (int, int) { return termSize(stdout) }, time.Now)
+	stop := tick(live)
+	rep, err := apply.Apply(ctx, d, st, p, lib, opts, live)
+	stop()
+	live.Close()
+
+	verb := "Synced in"
+	switch {
+	case errors.Is(err, context.Canceled):
+		verb = "Interrupted after"
+	case err != nil:
+		verb = "Stopped after"
+	}
+	ui.RenderReportPanels(stdout, verb, rep, storage(d, st, err), max(panelWidth(stdout), 40))
+	if err != nil && !errors.Is(err, context.Canceled) {
+		return fail(stderr, err)
+	}
+	if err != nil || len(rep.Failures) > 0 {
+		return 1
+	}
+	return 0
+}
+
+func tick(live *ui.Live) func() {
+	t := time.NewTicker(time.Second)
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-t.C:
+				live.Tick()
+			case <-done:
+				return
+			}
+		}
+	}()
+	return func() {
+		t.Stop()
+		close(done)
+	}
+}
+
+func storage(d *device.Device, st *state.State, err error) *ui.Storage {
+	if err != nil && !errors.Is(err, context.Canceled) {
+		return nil
+	}
+	free, ferr := d.Free()
+	capacity, cerr := d.Capacity()
+	if ferr != nil || cerr != nil {
+		return nil
+	}
+	return &ui.Storage{Tracks: len(st.Tracks), Capacity: capacity, Free: free}
 }
 
 func runInfo(args []string, stdout, stderr io.Writer) int {
@@ -376,6 +464,10 @@ func runInfo(args []string, stdout, stderr io.Writer) int {
 	if lib, err := resolveLibrary(o, cfg); err == nil {
 		info.Library = lib
 	}
-	ui.RenderInfo(stdout, info)
+	if width := panelWidth(stdout); width > 0 {
+		ui.RenderInfoPanels(stdout, info, width)
+	} else {
+		ui.RenderInfo(stdout, info)
+	}
 	return 0
 }
