@@ -372,6 +372,8 @@ func applyPlan(d *device.Device, st *state.State, p *plan.Plan, lib string, jobs
 }
 
 func applyPanels(ctx context.Context, d *device.Device, st *state.State, p *plan.Plan, lib string, opts apply.Options, stdout, stderr io.Writer) int {
+	release := holdTerminal(stdout)
+	defer release()
 	live := ui.NewLive(stdout, func() (int, int) { return termSize(stdout) }, time.Now)
 	stop := tick(live)
 	rep, err := apply.Apply(ctx, d, st, p, lib, opts, live)
