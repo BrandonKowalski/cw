@@ -39,6 +39,14 @@ func (l *loader) load(e library.Entry) (*library.Track, error) {
 	return tr, nil
 }
 
+func deviceFiles(s *state.State) []string {
+	var out []string
+	for _, t := range s.Tracks {
+		out = append(out, t.DevicePath)
+	}
+	return out
+}
+
 func newState(m map[string]*state.Track) *state.State {
 	return &state.State{Version: 1, Tracks: m}
 }
@@ -60,7 +68,7 @@ func TestBuildCategories(t *testing.T) {
 		"e": track(ee, "te", "ae", 1, 3),
 		"f": track(ef, "tf", "af", 1, 4),
 	}}
-	p := Build(Input{Entries: []library.Entry{ef, ee, ec, eb, ea}, State: s, Free: 1 << 40, Threshold: 20000, EncodeVersion: "alac-1", Load: l.load})
+	p := Build(Input{Entries: []library.Entry{ef, ee, ec, eb, ea}, State: s, DeviceFiles: deviceFiles(s), Free: 1 << 40, Threshold: 20000, EncodeVersion: "alac-1", Load: l.load})
 	if len(p.Items) != 3 {
 		t.Fatalf("items = %d", len(p.Items))
 	}
@@ -268,7 +276,7 @@ func TestBuildTagUpdateOnlyLowSpaceNoBlocker(t *testing.T) {
 	e := entry("a", 10, t0.Add(time.Hour))
 	s := newState(map[string]*state.Track{"a": st("a", entry("a", 10, t0), "t", "x")})
 	l := &loader{tracks: map[string]*library.Track{"a": track(e, "t2", "x", 1, 1)}}
-	p := Build(Input{Entries: []library.Entry{e}, State: s, Free: 10 << 20, Threshold: 20000, EncodeVersion: "alac-1", Load: l.load})
+	p := Build(Input{Entries: []library.Entry{e}, State: s, DeviceFiles: deviceFiles(s), Free: 10 << 20, Threshold: 20000, EncodeVersion: "alac-1", Load: l.load})
 	if len(p.Items) != 1 || p.Items[0].Kind != TagUpdate || len(p.Blockers) != 0 {
 		t.Errorf("items=%v blockers=%v", p.Items, p.Blockers)
 	}
@@ -330,13 +338,13 @@ func TestBuildMissingDeviceFileForcesAudioUpdate(t *testing.T) {
 	}
 }
 
-func TestBuildEmptyDeviceFilesDoesNotForceLoad(t *testing.T) {
-	e := entry("a", 10, t0)
-	s := newState(map[string]*state.Track{"a": st("a", e, "t", "x")})
-	l := &loader{}
-	p := Build(Input{Entries: []library.Entry{e}, State: s, Free: 1 << 40, Threshold: 20000, EncodeVersion: "alac-1", Load: l.load})
-	if len(p.Items) != 0 || len(l.calls) != 0 || len(p.Failures) != 0 {
-		t.Fatalf("items %v loads %v failures %v", p.Items, l.calls, p.Failures)
+func TestBuildEmptyDeviceRestoresEveryTrack(t *testing.T) {
+	ea, eb := entry("a", 10, t0), entry("b", 10, t0)
+	s := newState(map[string]*state.Track{"a": st("a", ea, "t", "x"), "b": st("b", eb, "t", "y")})
+	l := &loader{tracks: map[string]*library.Track{"a": track(ea, "t", "x", 1, 1), "b": track(eb, "t", "y", 1, 2)}}
+	p := Build(Input{Entries: []library.Entry{ea, eb}, State: s, Free: 1 << 40, Threshold: 20000, EncodeVersion: "alac-1", Load: l.load})
+	if len(p.Items) != 2 || p.Items[0].Kind != AudioUpdate || p.Items[1].Kind != AudioUpdate {
+		t.Fatalf("items = %+v", p.Items)
 	}
 }
 

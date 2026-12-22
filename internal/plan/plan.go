@@ -104,7 +104,7 @@ func Build(in Input) *Plan {
 		if old != nil {
 			kept++
 			tagsByPath[e.RelPath] = old.Tags
-			missing = len(onDevice) > 0 && !onDevice[strings.ToLower(old.DevicePath)]
+			missing = !onDevice[strings.ToLower(old.DevicePath)]
 			if !missing && !NeedsLoad(old, e, in.EncodeVersion) {
 				continue
 			}

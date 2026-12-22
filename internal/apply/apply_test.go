@@ -886,6 +886,25 @@ func TestApplyArtWriteFailureOnAudioUpdateRetriesNextRun(t *testing.T) {
 	}
 }
 
+func TestApplyRestoresEmptiedMusicFolder(t *testing.T) {
+	e := newEnv(t)
+	e.flac(t, "one.flac", "One", 440, false)
+	e.flac(t, "two.flac", "Two", 550, false)
+	e.sync(t, 1)
+	if err := os.RemoveAll(filepath.Join(e.mount, "iPod_Control", "Music")); err != nil {
+		t.Fatal(err)
+	}
+	rep, _ := e.sync(t, 1)
+	if rep.AudioUpdated != 2 || len(rep.Failures) != 0 {
+		t.Fatalf("report %+v", rep)
+	}
+	for rel, tr := range e.state(t).Tracks {
+		if !e.exists(t, tr.DevicePath) {
+			t.Fatalf("%s not restored", rel)
+		}
+	}
+}
+
 func TestApplyRerendersMissingArtForLoadedTrack(t *testing.T) {
 	e := newEnv(t)
 	p := e.flac(t, "A/one.flac", "One", 440, true)
