@@ -15,12 +15,14 @@ type PlanInfo struct {
 	Mount     string
 	Library   string
 	Threshold int
+	Capacity  int64
 	DirTotals map[string]int
 }
 
 type row struct {
-	rel  string
-	tags library.Tags
+	rel   string
+	tags  library.Tags
+	bytes int64
 }
 
 func RenderPlanFor(w io.Writer, info PlanInfo, p *plan.Plan, verbose bool) {
