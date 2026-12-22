@@ -187,8 +187,41 @@ func TestLiveResizeLeavesNothingBehind(t *testing.T) {
 	}
 }
 
+func TestLiveNarrowingWithManyTracks(t *testing.T) {
+	check := func(h int, widths []int) {
+		l, s, c := newLive(100, h)
+		s.Write([]byte("history\n"))
+		l.Phase("transcoding", 50)
+		for i := range 12 {
+			l.Start(fmt.Sprint(i), tags("Artist", i+1, "T"))
+		}
+		for _, w := range widths {
+			s.shrink(w)
+			c.add(time.Second)
+			l.Tick()
+			if strings.Count(s.String(), "0/50") != 1 {
+				t.Fatalf("height %d widths %v at %d:\n%s", h, widths, w, s)
+			}
+		}
+		l.Close()
+		if s.String() != "history" {
+			t.Fatalf("height %d widths %v left behind:\n%s", h, widths, s)
+		}
+	}
+	var drag []int
+	for w := 99; w >= 20; w -= 3 {
+		drag = append(drag, w)
+	}
+	for h := 5; h <= 60; h++ {
+		check(h, drag)
+		for w := 50; w < 100; w += 7 {
+			check(h, []int{w})
+		}
+	}
+}
+
 func TestLiveFitsHeight(t *testing.T) {
-	for h := 3; h <= 24; h++ {
+	for h := 3; h <= 40; h++ {
 		l, s, c := newLive(80, h)
 		l.Phase("transcoding", 50)
 		for i := range 12 {
@@ -197,11 +230,11 @@ func TestLiveFitsHeight(t *testing.T) {
 		c.add(time.Second)
 		l.Tick()
 		out := s.String()
-		if n := len(strings.Split(out, "\n")); n > h-1 {
+		if n := len(strings.Split(out, "\n")); n > max((h-1)/2, 1) {
 			t.Errorf("height %d used %d rows:\n%s", h, n, out)
 		}
 		has(t, out, "0/50")
-		if h == 24 {
+		if h == 40 {
 			has(t, out, "and 4 more", "08 T")
 			hasNot(t, out, "09 T")
 		}

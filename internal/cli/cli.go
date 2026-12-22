@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sys/unix"
 	"golang.org/x/term"
 
 	"github.com/BrandonKowalski/cw/internal/apply"
@@ -407,11 +408,15 @@ func applyPanels(ctx context.Context, d *device.Device, st *state.State, p *plan
 
 func tick(live *ui.Live) func() {
 	t := time.NewTicker(time.Second)
+	resized := make(chan os.Signal, 1)
+	signal.Notify(resized, unix.SIGWINCH)
 	done := make(chan struct{})
 	go func() {
 		for {
 			select {
 			case <-t.C:
+				live.Tick()
+			case <-resized:
 				live.Tick()
 			case <-done:
 				return
@@ -420,6 +425,7 @@ func tick(live *ui.Live) func() {
 	}()
 	return func() {
 		t.Stop()
+		signal.Stop(resized)
 		close(done)
 	}
 }

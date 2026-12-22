@@ -161,7 +161,8 @@ func (l *Live) draw(above string) {
 
 func (l *Live) view(w, h int) []string {
 	width := PanelWidth(w)
-	if width == 0 || h <= progressHeight {
+	limit := (h - 1) / 2
+	if width == 0 || limit < progressHeight {
 		return []string{ansi.Truncate(fmt.Sprintf("%s  %d/%d", steps[l.step].label, l.n, l.total), max(w-1, 0), "")}
 	}
 	in := inner(width)
@@ -176,7 +177,7 @@ func (l *Live) view(w, h int) []string {
 		bar(frac, in-len(count)) + count,
 		dim(l.timeLine(in)),
 	}, width, heading)
-	room := h - 1 - progressHeight - 2
+	room := limit - progressHeight - 2
 	rows := min(workingLimit, room)
 	if len(l.work) > rows {
 		rows = min(workingLimit, room-1)
