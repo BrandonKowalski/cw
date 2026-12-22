@@ -29,6 +29,7 @@ type recorder struct {
 	steps   []string
 	fails   []string
 	notes   []string
+	starts  map[string]library.Tags
 	done    int
 	onPhase func(string)
 }
@@ -47,6 +48,15 @@ func (r *recorder) Note(msg string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.notes = append(r.notes, msg)
+}
+
+func (r *recorder) Start(label string, tags library.Tags) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.starts == nil {
+		r.starts = map[string]library.Tags{}
+	}
+	r.starts[label] = tags
 }
 
 func (r *recorder) Step(label string) {
@@ -928,6 +938,26 @@ func TestApplyRerendersMissingArtForLoadedTrack(t *testing.T) {
 	}
 	if linked != 1 {
 		t.Fatalf("linked %d", linked)
+	}
+}
+
+func TestApplyReportsTrackStarts(t *testing.T) {
+	e := newEnv(t)
+	e.flac(t, "one.flac", "One", 440, false)
+	e.flac(t, "two.flac", "Two", 550, false)
+	d, st, p := e.build(t)
+	if err := os.Remove(filepath.Join(e.lib, "two.flac")); err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorder{}
+	if _, err := apply.Apply(context.Background(), d, st, p, e.lib, apply.Options{Jobs: 2, TempDir: e.tmp}, rec); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.starts) != 2 || rec.starts["one.flac"].Title != "One" || rec.starts["two.flac"].Title != "Two" {
+		t.Fatalf("starts %+v", rec.starts)
+	}
+	if len(rec.fails) != 1 || rec.fails[0] != "two.flac" || len(rec.steps) == 0 || rec.steps[0] != "one.flac" {
+		t.Fatalf("steps %v fails %v", rec.steps, rec.fails)
 	}
 }
 

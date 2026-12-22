@@ -107,6 +107,17 @@ func TestFree(t *testing.T) {
 	}
 }
 
+func TestCapacity(t *testing.T) {
+	d := newFakeDevice(t)
+	free, err := d.Free()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := d.Capacity(); err != nil || n <= 0 || n < free {
+		t.Fatal(n, free, err)
+	}
+}
+
 func TestModelString(t *testing.T) {
 	d := newFakeDevice(t)
 	if d.ModelString() != "" {

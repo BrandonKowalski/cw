@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/BrandonKowalski/cw/internal/apply"
+	"github.com/BrandonKowalski/cw/internal/library"
 )
 
 type progress struct {
@@ -34,6 +35,8 @@ func (p *progress) Phase(name string, total int) {
 	}
 	fmt.Fprintf(p.w, "%s (%d)\n", name, total)
 }
+
+func (p *progress) Start(string, library.Tags) {}
 
 func (p *progress) Step(label string) {
 	p.mu.Lock()

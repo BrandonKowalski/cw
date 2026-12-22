@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sys/unix"
 	"golang.org/x/term"
 
 	"github.com/BrandonKowalski/cw/internal/apply"
@@ -360,14 +359,14 @@ func runInfo(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, err)
 	}
-	var sfs unix.Statfs_t
-	if err := unix.Statfs(d.Mount, &sfs); err != nil {
-		return fail(stderr, fmt.Errorf("statfs %s: %w", d.Mount, err))
+	capacity, err := d.Capacity()
+	if err != nil {
+		return fail(stderr, err)
 	}
 	info := ui.Info{
 		Mount:    d.Mount,
 		Model:    d.ModelString(),
-		Capacity: int64(sfs.Blocks) * int64(sfs.Bsize),
+		Capacity: capacity,
 		Free:     free,
 		Tracks:   len(st.Tracks),
 	}

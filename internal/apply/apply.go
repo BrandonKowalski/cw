@@ -18,6 +18,7 @@ import (
 	"github.com/BrandonKowalski/cw/internal/artwork"
 	"github.com/BrandonKowalski/cw/internal/device"
 	"github.com/BrandonKowalski/cw/internal/fsutil"
+	"github.com/BrandonKowalski/cw/internal/library"
 	"github.com/BrandonKowalski/cw/internal/plan"
 	"github.com/BrandonKowalski/cw/internal/state"
 	"github.com/BrandonKowalski/cw/internal/transcode"
@@ -25,6 +26,7 @@ import (
 
 type Progress interface {
 	Phase(name string, total int)
+	Start(label string, tags library.Tags)
 	Step(label string)
 	Fail(label string, err error)
 	Note(msg string)
@@ -290,6 +292,7 @@ func (a *applier) transcodeAll(parent context.Context, work []plan.Item, jobs in
 		go func() {
 			defer wg.Done()
 			for it := range in {
+				prog.Start(it.Track.Entry.RelPath, it.Track.Tags)
 				out <- a.transcodeOne(ctx, it)
 			}
 		}()

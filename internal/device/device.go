@@ -74,12 +74,22 @@ func (d *Device) MusicFiles() ([]string, error) {
 	return out, nil
 }
 
-func (d *Device) Free() (int64, error) {
+func (d *Device) statfs() (unix.Statfs_t, error) {
 	var st unix.Statfs_t
 	if err := unix.Statfs(d.Mount, &st); err != nil {
-		return 0, fmt.Errorf("statfs %s: %w", d.Mount, err)
+		return st, fmt.Errorf("statfs %s: %w", d.Mount, err)
 	}
-	return int64(st.Bavail) * int64(st.Bsize), nil
+	return st, nil
+}
+
+func (d *Device) Free() (int64, error) {
+	st, err := d.statfs()
+	return int64(st.Bavail) * int64(st.Bsize), err
+}
+
+func (d *Device) Capacity() (int64, error) {
+	st, err := d.statfs()
+	return int64(st.Blocks) * int64(st.Bsize), err
 }
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
