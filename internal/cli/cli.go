@@ -355,6 +355,10 @@ func applyPlan(d *device.Device, st *state.State, p *plan.Plan, lib string, jobs
 		}
 		return 0
 	}
+	return report(stdout, stderr, rep, err)
+}
+
+func report(stdout, stderr io.Writer, rep apply.Report, err error) int {
 	fmt.Fprintln(stdout)
 	if errors.Is(err, context.Canceled) {
 		ui.RenderInterrupted(stdout, rep)
@@ -380,6 +384,10 @@ func applyPanels(ctx context.Context, d *device.Device, st *state.State, p *plan
 	stop()
 	live.Close()
 
+	width := panelWidth(stdout)
+	if width == 0 {
+		return report(stdout, stderr, rep, err)
+	}
 	verb := "Synced in"
 	switch {
 	case errors.Is(err, context.Canceled):
@@ -387,7 +395,7 @@ func applyPanels(ctx context.Context, d *device.Device, st *state.State, p *plan
 	case err != nil:
 		verb = "Stopped after"
 	}
-	ui.RenderReportPanels(stdout, verb, rep, storage(d, st, err), max(panelWidth(stdout), 40))
+	ui.RenderReportPanels(stdout, verb, rep, storage(d, st, err), width)
 	if err != nil && !errors.Is(err, context.Canceled) {
 		return fail(stderr, err)
 	}
