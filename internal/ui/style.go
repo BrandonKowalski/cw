@@ -25,6 +25,10 @@ func green(s string) string {
 	return lipgloss.NewStyle().Foreground(lipgloss.Color("2")).Render(s)
 }
 
+func cyan(s string) string {
+	return lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Render(s)
+}
+
 func heading(s string) string {
 	return lipgloss.NewStyle().Bold(true).Render(s)
 }
