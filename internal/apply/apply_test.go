@@ -864,6 +864,28 @@ func TestApplyArtWriteFailureOnTagUpdateKeepsPrevious(t *testing.T) {
 	}
 }
 
+func TestApplyArtWriteFailureOnAudioUpdateRetriesNextRun(t *testing.T) {
+	e := newEnv(t)
+	e.flac(t, "A/one.flac", "One", 440, true)
+	e.sync(t, 1)
+	before := e.state(t).Tracks["A/one.flac"]
+	removeArt(t, e, before.ArtID)
+	e.flac(t, "A/one.flac", "One", 880, true)
+	unlock := lockArt(t, e)
+	rep, _ := e.sync(t, 1)
+	if rep.AudioUpdated != 1 || !hasWarning(rep.Warnings, "no cover art for A/one.flac: ") {
+		t.Fatalf("report %+v", rep)
+	}
+	unlock()
+	rep, _ = e.sync(t, 1)
+	if rep.TagUpdated != 1 || len(rep.Warnings) != 0 {
+		t.Fatalf("report %+v", rep)
+	}
+	if tracks := e.db(t); len(tracks) != 1 || tracks[0].MHIILink == 0 {
+		t.Fatalf("db %+v", tracks)
+	}
+}
+
 func TestApplyRerendersMissingArtForLoadedTrack(t *testing.T) {
 	e := newEnv(t)
 	p := e.flac(t, "A/one.flac", "One", 440, true)

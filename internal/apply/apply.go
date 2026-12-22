@@ -165,7 +165,7 @@ func Apply(ctx context.Context, d *device.Device, st *state.State, p *plan.Plan,
 		if isCacheErr(oc.artWarn) {
 			nt.TagFP, nt.ArtID, nt.ArtSize, nt.SourceMTime = "", "", 0, 0
 			if old != nil {
-				nt.TagFP, nt.ArtID, nt.ArtSize = old.TagFP, old.ArtID, old.ArtSize
+				nt.ArtID, nt.ArtSize = old.ArtID, old.ArtSize
 			}
 		}
 		if oc.item.Kind == plan.AudioUpdate && old != nil {
