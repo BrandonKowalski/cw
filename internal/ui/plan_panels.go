@@ -13,6 +13,7 @@ import (
 const (
 	albumLimit     = 20
 	variousArtists = "Various Artists"
+	unknownAlbum   = "Unknown album"
 )
 
 type change struct {
@@ -121,28 +122,40 @@ func groupAlbums(changes []*change, totals map[string]int) []albumRow {
 	for _, r := range changes[len(changes)-1].rows {
 		deleted[path.Dir(r.rel)]++
 	}
+	mixed, seen := map[string]bool{}, map[string]string{}
+	for _, c := range changes {
+		for _, r := range c.rows {
+			dir := path.Dir(r.rel)
+			_, album := albumNames(r.tags, dir)
+			if first, ok := seen[dir]; ok && first != album {
+				mixed[dir] = true
+			}
+			seen[dir] = album
+		}
+	}
 	var out []albumRow
 	for _, c := range changes {
-		index := map[string]int{}
+		index := map[[2]string]int{}
 		for _, r := range c.rows {
 			dir := path.Dir(r.rel)
 			artist, album := albumNames(r.tags, dir)
-			i, ok := index[dir]
+			key := [2]string{dir, album}
+			i, ok := index[key]
 			if !ok {
 				i = len(out)
-				index[dir] = i
+				index[key] = i
 				total := totals[dir]
 				if c.deletes {
 					total += deleted[dir] - added[dir]
+				}
+				if mixed[dir] {
+					total = 0
 				}
 				out = append(out, albumRow{c: c, artist: artist, album: album, total: total})
 			}
 			a := &out[i]
 			if a.artist != artist {
 				a.artist = variousArtists
-			}
-			if a.album != album {
-				a.album = path.Base(dir)
 			}
 			a.count++
 			a.bytes += r.bytes
@@ -156,8 +169,11 @@ func albumNames(t library.Tags, dir string) (string, string) {
 	if artist == "" {
 		artist = t.Artist
 	}
-	if album == "" {
+	if album == "" && dir != "." {
 		album = path.Base(dir)
+	}
+	if album == "" {
+		album = unknownAlbum
 	}
 	return artist, album
 }

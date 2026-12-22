@@ -75,7 +75,7 @@ func (l *Live) Step(label string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.finish(label)
-	if l.now().Sub(l.drawn) >= redrawEvery {
+	if l.transcoding() || l.now().Sub(l.drawn) >= redrawEvery {
 		l.draw("")
 	}
 }
@@ -112,6 +112,10 @@ func (l *Live) Close() {
 	l.closed = true
 	w, _ := l.size()
 	io.WriteString(l.w, l.rewind(w)+"\x1b[J")
+}
+
+func (l *Live) transcoding() bool {
+	return steps[l.step].phase == "transcoding"
 }
 
 func (l *Live) finish(label string) {
@@ -170,14 +174,14 @@ func (l *Live) view(w, h int) []string {
 		l.stepLine(in),
 		"",
 		bar(frac, in-len(count)) + count,
-		dim(l.timeLine()),
+		dim(l.timeLine(in)),
 	}, width, heading)
 	room := h - 1 - progressHeight - 2
 	rows := min(workingLimit, room)
 	if len(l.work) > rows {
 		rows = min(workingLimit, room-1)
 	}
-	if steps[l.step].phase != "transcoding" || len(l.work) == 0 || rows < 1 {
+	if !l.transcoding() || len(l.work) == 0 || rows < 1 {
 		return out
 	}
 	return append(out, panel("Working on", l.workLines(rows, in), width, heading)...)
@@ -202,12 +206,14 @@ func (l *Live) stepLine(in int) string {
 	return line
 }
 
-func (l *Live) timeLine() string {
+func (l *Live) timeLine(in int) string {
 	line := "Elapsed " + FormatDuration(l.now().Sub(l.start))
-	if steps[l.step].phase == "transcoding" && l.n >= etaAfter && l.n < l.total {
+	if l.transcoding() && l.n >= etaAfter && l.n < l.total {
 		spent := l.now().Sub(l.phaseStart)
 		left := time.Duration(float64(spent) / float64(l.n) * float64(l.total-l.n))
-		line += "    About " + FormatDuration(left) + " left"
+		if about := "    About " + FormatDuration(left) + " left"; len(line)+len(about) <= in {
+			line += about
+		}
 	}
 	return line
 }

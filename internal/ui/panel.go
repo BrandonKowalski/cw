@@ -62,7 +62,11 @@ func fitEnd(s string, w int) string {
 }
 
 func wrap(s string, w int) []string {
-	return strings.Split(ansi.Wrap(clean(s), w, "/"), "\n")
+	var out []string
+	for _, l := range strings.Split(ansi.Wrap(clean(s), w, "/"), "\n") {
+		out = append(out, strings.Split(ansi.Hardwrap(strings.TrimRight(l, " "), w, false), "\n")...)
+	}
+	return out
 }
 
 func bar(frac float64, w int) string {

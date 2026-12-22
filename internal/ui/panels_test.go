@@ -149,6 +149,18 @@ func TestPlanPanelsMixedFolders(t *testing.T) {
 	}
 }
 
+func TestPlanPanelsSplitsAlbumsInOneFolder(t *testing.T) {
+	p := &plan.Plan{Items: []plan.Item{
+		item(plan.Upload, "Beck/1.flac", "Beck", "Odelay"),
+		item(plan.Upload, "Beck/2.flac", "Beck", "Guero"),
+		item(plan.Upload, "top.flac", "", ""),
+	}}
+	var b bytes.Buffer
+	RenderPlanPanels(&b, PlanInfo{DirTotals: map[string]int{"Beck": 30, ".": 1}}, p, false, 100)
+	has(t, b.String(), "Odelay", "Guero", "Unknown album")
+	hasNot(t, b.String(), "of 30", variousArtists)
+}
+
 func TestPlanPanelsInSync(t *testing.T) {
 	if out := planOut(&plan.Plan{}, false, 100); out != "Already in sync.\n" {
 		t.Fatalf("%q", out)

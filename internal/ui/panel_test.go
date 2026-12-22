@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math/rand/v2"
 	"strings"
 	"testing"
 
@@ -81,6 +82,24 @@ func TestPanelAndPair(t *testing.T) {
 	long := panel(strings.Repeat("x", 50), nil, 20, heading)
 	if lipgloss.Width(long[0]) != 20 {
 		t.Errorf("long title: %q", long[0])
+	}
+}
+
+func TestWrapNeverTooWide(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	letters := []rune("abcdefgh  --//.,()椎é")
+	for range 5000 {
+		msg := make([]rune, 20+r.IntN(200))
+		for i := range msg {
+			msg[i] = letters[r.IntN(len(letters))]
+		}
+		for _, w := range []int{31, 36, 72} {
+			for _, l := range wrap(string(msg), w) {
+				if lipgloss.Width(l) > w {
+					t.Fatalf("width %d over %d: %q", lipgloss.Width(l), w, l)
+				}
+			}
+		}
 	}
 }
 

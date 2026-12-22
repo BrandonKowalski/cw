@@ -238,3 +238,29 @@ func TestLiveUntaggedTrackShowsFileName(t *testing.T) {
 	l.Start("dir/mystery.flac", library.Tags{})
 	has(t, s.String(), "mystery.flac")
 }
+
+func TestLiveDropsFinishedTrackWhenNextStartsFirst(t *testing.T) {
+	l, s, _ := newLive(80, 24)
+	l.Phase("transcoding", 5)
+	l.Start("a", tags("Old", 1, "One"))
+	l.Start("b", tags("New", 2, "Two"))
+	l.Step("a")
+	has(t, s.String(), "New", "1/5")
+	hasNot(t, s.String(), "Old")
+}
+
+func TestLiveLongTimesFitNarrowPanels(t *testing.T) {
+	for w := 40; w <= 50; w++ {
+		l, s, c := newLive(w, 24)
+		l.Phase("transcoding", 1000)
+		c.add(11 * time.Hour)
+		for i := range 6 {
+			l.Step(fmt.Sprint(i))
+		}
+		c.add(time.Second)
+		l.Tick()
+		if n := len(strings.Split(s.String(), "\n")); n != 6 {
+			t.Fatalf("width %d wrapped:\n%s", w, s.String())
+		}
+	}
+}
